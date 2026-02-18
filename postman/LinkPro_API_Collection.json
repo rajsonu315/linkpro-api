@@ -1,0 +1,961 @@
+{
+	"info": {
+		"_postman_id": "linkpro-api-collection-2026",
+		"name": "LinkPro API",
+		"description": "Complete API collection for LinkPro - Advanced URL Shortener REST API.\n\n**Setup:**\n1. Import this collection into Postman\n2. Run schema.sql then seed.sql in MySQL\n3. Start server: npm run dev\n4. Run \"Login - Admin\" first for admin routes\n5. Token & API key are auto-saved to variables\n\n**Seed Users (password: password123):**\n| Email | Role | Plan Limit | API Key |\n|-------|------|-----------|--------|\n| admin@linkpro.com | admin | 10000 | lp_admin_a1b2c3d4e5f6... |\n| test@gmail.com | user | 1000 | lp_test_x7y8z9a0b1c2... |\n| demo@example.com | user | 500 | lp_demo_m3n4o5p6q7r8... |\n| free@example.com | user | 100 | lp_free_j1k2l3m4n5o6... |\n\n**Auth Methods:**\n- JWT Token (Bearer): For auth routes & admin panel\n- API Key (x-api-key header): For link creation & management\n\n**Seed Short Codes:**\nggl123, git456, stk789, ytb012, twt345, ghapi1, mdn001, fb6789, lnk012, nfx345, gpt001, fig001, amz678, rdt901, med001, wki001, spt001",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:3000",
+			"type": "string"
+		},
+		{
+			"key": "jwt_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "api_key",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "user_id",
+			"value": "2",
+			"type": "string"
+		},
+		{
+			"key": "link_id",
+			"value": "1",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Health Check",
+			"item": [
+				{
+					"name": "API Health Check",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('API is running', () => {",
+									"    pm.expect(res.success).to.be.true;",
+									"    pm.expect(res.message).to.include('running');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/",
+							"host": ["{{base_url}}"],
+							"path": [""]
+						},
+						"description": "Check if the LinkPro API server is running and healthy."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Auth",
+			"description": "Authentication endpoints - Register, Login, Generate API Key.\n\nJWT tokens are used for admin panel access.\nAPI keys are used for link creation/management.",
+			"item": [
+				{
+					"name": "Register User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"if (res.success) {",
+									"    pm.collectionVariables.set('jwt_token', res.data.token);",
+									"    pm.collectionVariables.set('api_key', res.data.api_key);",
+									"    console.log('Token & API key saved for new user: ' + res.data.email);",
+									"}",
+									"pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+									"pm.test('Has token, api_key, role & id', () => {",
+									"    pm.expect(res.data).to.have.property('token');",
+									"    pm.expect(res.data).to.have.property('api_key');",
+									"    pm.expect(res.data).to.have.property('id');",
+									"    pm.expect(res.data.role).to.eql('user');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"newuser@gmail.com\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/register",
+							"host": ["{{base_url}}"],
+							"path": ["api", "register"]
+						},
+						"description": "Register a new user account.\n\n- Role defaults to 'user'\n- Plan limit defaults to 1000\n- API key is auto-generated (lp_ prefix)\n- JWT token auto-saved to collection variables\n\n**Required fields:** email, password (min 6 chars)"
+					},
+					"response": []
+				},
+				{
+					"name": "Login - Admin",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"if (res.success) {",
+									"    pm.collectionVariables.set('jwt_token', res.data.token);",
+									"    pm.collectionVariables.set('api_key', res.data.api_key);",
+									"    console.log('Admin token & API key saved');",
+									"}",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Role is admin', () => pm.expect(res.data.role).to.eql('admin'));",
+									"pm.test('Has token & api_key', () => {",
+									"    pm.expect(res.data).to.have.property('token');",
+									"    pm.expect(res.data).to.have.property('api_key');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"admin@linkpro.com\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "login"]
+						},
+						"description": "Login as ADMIN user.\n\n**Run this FIRST** to access all admin panel routes.\nToken & API key auto-saved to collection variables.\n\nAdmin has access to: stats, user management, link management."
+					},
+					"response": []
+				},
+				{
+					"name": "Login - User (test@gmail.com)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"if (res.success) {",
+									"    pm.collectionVariables.set('jwt_token', res.data.token);",
+									"    pm.collectionVariables.set('api_key', res.data.api_key);",
+									"    console.log('User token & API key saved');",
+									"}",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Role is user', () => pm.expect(res.data.role).to.eql('user'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"test@gmail.com\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "login"]
+						},
+						"description": "Login as regular user (test@gmail.com).\nPlan limit: 1000 links. Can only create/view own links."
+					},
+					"response": []
+				},
+				{
+					"name": "Login - Demo User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"if (res.success) {",
+									"    pm.collectionVariables.set('jwt_token', res.data.token);",
+									"    pm.collectionVariables.set('api_key', res.data.api_key);",
+									"}",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Login successful', () => pm.expect(res.success).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"demo@example.com\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "login"]
+						},
+						"description": "Login as demo user. Plan limit: 500 links."
+					},
+					"response": []
+				},
+				{
+					"name": "Login - Free Tier User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"if (res.success) {",
+									"    pm.collectionVariables.set('jwt_token', res.data.token);",
+									"    pm.collectionVariables.set('api_key', res.data.api_key);",
+									"}",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Login successful', () => pm.expect(res.success).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"free@example.com\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "login"]
+						},
+						"description": "Login as free tier user. Plan limit: 100 links."
+					},
+					"response": []
+				},
+				{
+					"name": "Generate New API Key",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"if (res.success) {",
+									"    pm.collectionVariables.set('api_key', res.data.api_key);",
+									"    console.log('New API key saved: ' + res.data.api_key);",
+									"}",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Has new api_key with lp_ prefix', () => {",
+									"    pm.expect(res.data).to.have.property('api_key');",
+									"    pm.expect(res.data.api_key).to.match(/^lp_/);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{"key": "Authorization", "value": "Bearer {{jwt_token}}"}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/generate-key",
+							"host": ["{{base_url}}"],
+							"path": ["api", "generate-key"]
+						},
+						"description": "Generate a new API key for the logged-in user.\n\n**Requires:** JWT token (Bearer)\n**Note:** Old API key becomes invalid immediately. New key auto-saved."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Links (User)",
+			"description": "URL shortening endpoints.\n\n**Auth:** Requires x-api-key header.\nLogin first to auto-save your API key.",
+			"item": [
+				{
+					"name": "Create Short URL",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+									"pm.test('Has short_url & short_code', () => {",
+									"    pm.expect(res.data).to.have.property('short_url');",
+									"    pm.expect(res.data).to.have.property('short_code');",
+									"    pm.expect(res.data).to.have.property('original_url');",
+									"});",
+									"pm.test('Has usage info', () => {",
+									"    pm.expect(res.data).to.have.property('links_used');",
+									"    pm.expect(res.data).to.have.property('plan_limit');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "x-api-key", "value": "{{api_key}}"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"url\": \"https://www.google.com\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/create",
+							"host": ["{{base_url}}"],
+							"path": ["api", "create"]
+						},
+						"description": "Create a short URL.\n\n**Requires:** x-api-key header\n**URL must include protocol** (http:// or https://)\n**Response includes:** short_url, short_code, links_used, plan_limit"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Short URL - YouTube",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+									"pm.test('Has short_url', () => pm.expect(res.data).to.have.property('short_url'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "x-api-key", "value": "{{api_key}}"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"url\": \"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/create",
+							"host": ["{{base_url}}"],
+							"path": ["api", "create"]
+						},
+						"description": "Create a short URL for a YouTube video. Tests with a long URL containing query params."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Short URL - GitHub",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 201 Created', () => pm.response.to.have.status(201));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "x-api-key", "value": "{{api_key}}"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"url\": \"https://github.com/expressjs/express\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/create",
+							"host": ["{{base_url}}"],
+							"path": ["api", "create"]
+						},
+						"description": "Create a short URL for a GitHub repository."
+					},
+					"response": []
+				},
+				{
+					"name": "Get My Links",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Has links array with total', () => {",
+									"    pm.expect(res.data.links).to.be.an('array');",
+									"    pm.expect(res.data).to.have.property('total');",
+									"    pm.expect(res.data).to.have.property('plan_limit');",
+									"});",
+									"pm.test('Each link has short_url', () => {",
+									"    if (res.data.links.length > 0) {",
+									"        pm.expect(res.data.links[0]).to.have.property('short_url');",
+									"        pm.expect(res.data.links[0]).to.have.property('clicks');",
+									"    }",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{"key": "x-api-key", "value": "{{api_key}}"}],
+						"url": {
+							"raw": "{{base_url}}/api/links",
+							"host": ["{{base_url}}"],
+							"path": ["api", "links"]
+						},
+						"description": "Get all links for the currently authenticated user.\n\n**Requires:** x-api-key header\n**Returns:** total count, plan_limit, and array of links with short_url"
+					},
+					"response": []
+				},
+				{
+					"name": "Redirect Short URL (ggl123)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Redirects (301)', () => {",
+									"    pm.expect(pm.response.code).to.be.oneOf([301, 302]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/ggl123",
+							"host": ["{{base_url}}"],
+							"path": ["ggl123"]
+						},
+						"description": "Redirect to original URL via short code. Increments click count.\n\n**No auth required** - public endpoint.\n\n**Seed short codes:**\nggl123 -> google.com | git456 -> github.com | stk789 -> stackoverflow.com\nytb012 -> youtube.com | twt345 -> x.com | fb6789 -> facebook.com\nlnk012 -> linkedin.com | nfx345 -> netflix.com | amz678 -> amazon.com\nrdt901 -> reddit.com | gpt001 -> chat.openai.com | wki001 -> wikipedia.org"
+					},
+					"response": []
+				},
+				{
+					"name": "Redirect Short URL (gpt001)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/gpt001",
+							"host": ["{{base_url}}"],
+							"path": ["gpt001"]
+						},
+						"description": "Redirect to chat.openai.com via short code gpt001."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Admin Panel",
+			"description": "Admin-only routes for managing users and links.\n\n**Login as admin@linkpro.com FIRST!**\n**Requires:** JWT token (Bearer) with admin role.\n\nAll admin routes go through: authMiddleware -> adminMiddleware",
+			"item": [
+				{
+					"name": "Dashboard Stats",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Has all stat fields', () => {",
+									"    pm.expect(res.data).to.have.property('total_users');",
+									"    pm.expect(res.data).to.have.property('total_links');",
+									"    pm.expect(res.data).to.have.property('total_clicks');",
+									"    pm.expect(res.data).to.have.property('new_users_today');",
+									"    pm.expect(res.data).to.have.property('new_links_today');",
+									"});",
+									"pm.test('Stats are numbers', () => {",
+									"    pm.expect(res.data.total_users).to.be.a('number');",
+									"    pm.expect(res.data.total_links).to.be.a('number');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{"key": "Authorization", "value": "Bearer {{jwt_token}}"}],
+						"url": {
+							"raw": "{{base_url}}/api/admin/stats",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "stats"]
+						},
+						"description": "Get dashboard statistics:\n- total_users, total_links, total_clicks\n- new_users_today, new_links_today"
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Users",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Has users array with total', () => {",
+									"    pm.expect(res.data.users).to.be.an('array');",
+									"    pm.expect(res.data).to.have.property('total');",
+									"});",
+									"pm.test('Each user has links_created', () => {",
+									"    if (res.data.users.length > 0) {",
+									"        pm.expect(res.data.users[0]).to.have.property('links_created');",
+									"        pm.expect(res.data.users[0]).to.have.property('email');",
+									"        pm.expect(res.data.users[0]).to.have.property('role');",
+									"    }",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{"key": "Authorization", "value": "Bearer {{jwt_token}}"}],
+						"url": {
+							"raw": "{{base_url}}/api/admin/users",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "users"]
+						},
+						"description": "Get all registered users with their link counts.\nReturns: id, email, role, api_key, plan_limit, created_at, links_created"
+					},
+					"response": []
+				},
+				{
+					"name": "Get User By ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Has user data with links', () => {",
+									"    pm.expect(res.data).to.have.property('email');",
+									"    pm.expect(res.data).to.have.property('role');",
+									"    pm.expect(res.data).to.have.property('links');",
+									"    pm.expect(res.data).to.have.property('links_created');",
+									"    pm.expect(res.data).to.have.property('plan_limit');",
+									"    pm.expect(res.data.links).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{"key": "Authorization", "value": "Bearer {{jwt_token}}"}],
+						"url": {
+							"raw": "{{base_url}}/api/admin/users/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "users", "{{user_id}}"]
+						},
+						"description": "Get single user details + all their links.\n\nChange {{user_id}} variable or replace in URL.\nSeed user IDs: 1 (admin), 2 (test), 3 (demo), 4 (free)"
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Links",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Has links with user info', () => {",
+									"    pm.expect(res.data.links).to.be.an('array');",
+									"    pm.expect(res.data).to.have.property('total');",
+									"    if (res.data.links.length > 0) {",
+									"        pm.expect(res.data.links[0]).to.have.property('user_email');",
+									"        pm.expect(res.data.links[0]).to.have.property('short_url');",
+									"        pm.expect(res.data.links[0]).to.have.property('clicks');",
+									"    }",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [{"key": "Authorization", "value": "Bearer {{jwt_token}}"}],
+						"url": {
+							"raw": "{{base_url}}/api/admin/links",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "links"]
+						},
+						"description": "Get ALL links from ALL users.\nIncludes user_email, short_url, clicks, and timestamps."
+					},
+					"response": []
+				},
+				{
+					"name": "Update User Plan Limit",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Plan updated correctly', () => {",
+									"    pm.expect(res.data).to.have.property('old_plan_limit');",
+									"    pm.expect(res.data).to.have.property('new_plan_limit');",
+									"    pm.expect(res.data.new_plan_limit).to.eql(2000);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "Authorization", "value": "Bearer {{jwt_token}}"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"plan_limit\": 2000\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/admin/users/{{user_id}}/plan",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "users", "{{user_id}}", "plan"]
+						},
+						"description": "Update a user's plan limit (max links they can create).\n\nChange {{user_id}} and plan_limit value as needed.\nplan_limit must be >= 0."
+					},
+					"response": []
+				},
+				{
+					"name": "Update User Role",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Role updated', () => {",
+									"    pm.expect(res.data).to.have.property('old_role');",
+									"    pm.expect(res.data).to.have.property('new_role');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "Authorization", "value": "Bearer {{jwt_token}}"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"role\": \"admin\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/admin/users/{{user_id}}/role",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "users", "{{user_id}}", "role"]
+						},
+						"description": "Promote or demote a user.\n\nValid roles: 'admin' or 'user'\nCannot change your own role."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('User deleted', () => pm.expect(res.success).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [{"key": "Authorization", "value": "Bearer {{jwt_token}}"}],
+						"url": {
+							"raw": "{{base_url}}/api/admin/users/4",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "users", "4"]
+						},
+						"description": "Delete a user and ALL their links (CASCADE).\n\nCannot delete:\n- Yourself\n- Other admins (demote them first)\n\nUsing user_id=4 (free@example.com) as safe test target."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Link",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+									"pm.test('Link deleted', () => pm.expect(res.success).to.be.true);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [{"key": "Authorization", "value": "Bearer {{jwt_token}}"}],
+						"url": {
+							"raw": "{{base_url}}/api/admin/links/{{link_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "admin", "links", "{{link_id}}"]
+						},
+						"description": "Delete any link by ID. Admin can delete anyone's link.\nChange {{link_id}} variable or replace in URL."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Error Cases",
+			"description": "Test error responses, validation, and edge cases.\nRun these to verify API handles errors correctly.",
+			"item": [
+				{
+					"name": "Register - Missing Fields",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));", "pm.test('Has error message', () => pm.expect(pm.response.json().success).to.be.false);"]}}],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {"mode": "raw", "raw": "{\n    \"email\": \"test@test.com\"\n}"},
+						"url": {"raw": "{{base_url}}/api/register", "host": ["{{base_url}}"], "path": ["api", "register"]},
+						"description": "Register without password. Should return 400."
+					},
+					"response": []
+				},
+				{
+					"name": "Register - Short Password",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));", "pm.test('Password too short', () => pm.expect(pm.response.json().message).to.include('6'));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {"mode": "raw", "raw": "{\n    \"email\": \"short@test.com\",\n    \"password\": \"123\"\n}"},
+						"url": {"raw": "{{base_url}}/api/register", "host": ["{{base_url}}"], "path": ["api", "register"]},
+						"description": "Register with password less than 6 chars. Should return 400."
+					},
+					"response": []
+				},
+				{
+					"name": "Register - Duplicate Email",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {"mode": "raw", "raw": "{\n    \"email\": \"test@gmail.com\",\n    \"password\": \"password123\"\n}"},
+						"url": {"raw": "{{base_url}}/api/register", "host": ["{{base_url}}"], "path": ["api", "register"]},
+						"description": "Register with existing email. Should return 409 Conflict."
+					},
+					"response": []
+				},
+				{
+					"name": "Login - Wrong Password",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {"mode": "raw", "raw": "{\n    \"email\": \"test@gmail.com\",\n    \"password\": \"wrongpassword\"\n}"},
+						"url": {"raw": "{{base_url}}/api/login", "host": ["{{base_url}}"], "path": ["api", "login"]},
+						"description": "Login with incorrect password. Should return 401."
+					},
+					"response": []
+				},
+				{
+					"name": "Login - Non-existent User",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {"mode": "raw", "raw": "{\n    \"email\": \"nobody@nowhere.com\",\n    \"password\": \"password123\"\n}"},
+						"url": {"raw": "{{base_url}}/api/login", "host": ["{{base_url}}"], "path": ["api", "login"]},
+						"description": "Login with email that doesn't exist. Should return 401."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Link - No API Key",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {"mode": "raw", "raw": "{\n    \"url\": \"https://www.google.com\"\n}"},
+						"url": {"raw": "{{base_url}}/api/create", "host": ["{{base_url}}"], "path": ["api", "create"]},
+						"description": "Create link without API key. Should return 401."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Link - Invalid API Key",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "x-api-key", "value": "lp_invalid_fake_key_12345"}
+						],
+						"body": {"mode": "raw", "raw": "{\n    \"url\": \"https://www.google.com\"\n}"},
+						"url": {"raw": "{{base_url}}/api/create", "host": ["{{base_url}}"], "path": ["api", "create"]},
+						"description": "Create link with invalid/fake API key. Should return 403."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Link - Invalid URL",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));", "pm.test('Invalid URL message', () => pm.expect(pm.response.json().message).to.include('Invalid'));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "x-api-key", "value": "{{api_key}}"}
+						],
+						"body": {"mode": "raw", "raw": "{\n    \"url\": \"not-a-valid-url\"\n}"},
+						"url": {"raw": "{{base_url}}/api/create", "host": ["{{base_url}}"], "path": ["api", "create"]},
+						"description": "Create link without protocol (http/https). Should return 400."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Link - Missing URL",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "x-api-key", "value": "{{api_key}}"}
+						],
+						"body": {"mode": "raw", "raw": "{}"},
+						"url": {"raw": "{{base_url}}/api/create", "host": ["{{base_url}}"], "path": ["api", "create"]},
+						"description": "Create link without URL field. Should return 400."
+					},
+					"response": []
+				},
+				{
+					"name": "Admin Route - User Tries Access",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));", "pm.test('Admin only message', () => pm.expect(pm.response.json().message).to.include('Admin'));"]}}],
+					"request": {
+						"method": "GET",
+						"header": [{"key": "Authorization", "value": "Bearer {{jwt_token}}"}],
+						"url": {"raw": "{{base_url}}/api/admin/stats", "host": ["{{base_url}}"], "path": ["api", "admin", "stats"]},
+						"description": "Login as regular user first, then try this. Should get 403 Forbidden.\nTests adminMiddleware."
+					},
+					"response": []
+				},
+				{
+					"name": "Admin Route - No Token",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"]}}],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {"raw": "{{base_url}}/api/admin/users", "host": ["{{base_url}}"], "path": ["api", "admin", "users"]},
+						"description": "Try admin route without any token. Should get 401.\nTests authMiddleware."
+					},
+					"response": []
+				},
+				{
+					"name": "Admin Route - Invalid Token",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]}}],
+					"request": {
+						"method": "GET",
+						"header": [{"key": "Authorization", "value": "Bearer invalidtoken123"}],
+						"url": {"raw": "{{base_url}}/api/admin/stats", "host": ["{{base_url}}"], "path": ["api", "admin", "stats"]},
+						"description": "Try admin route with invalid/fake token. Should get 401."
+					},
+					"response": []
+				},
+				{
+					"name": "Redirect - Invalid Short Code",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"]}}],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {"raw": "{{base_url}}/invalidcode", "host": ["{{base_url}}"], "path": ["invalidcode"]},
+						"description": "Try to redirect with non-existent short code. Should get 404."
+					},
+					"response": []
+				},
+				{
+					"name": "404 - Route Not Found",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 404', () => pm.response.to.have.status(404));"]}}],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {"raw": "{{base_url}}/api/nonexistent-route", "host": ["{{base_url}}"], "path": ["api", "nonexistent-route"]},
+						"description": "Hit a route that doesn't exist. Should get 404 from the catch-all handler."
+					},
+					"response": []
+				},
+				{
+					"name": "Generate Key - No Token",
+					"event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]}}],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {"raw": "{{base_url}}/api/generate-key", "host": ["{{base_url}}"], "path": ["api", "generate-key"]},
+						"description": "Try to generate API key without JWT token. Should get 401."
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
